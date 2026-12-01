@@ -1,0 +1,61 @@
+import './style.css';
+import { MinesweeperGame } from './minesweeper-engine.js';
+import { MinesweeperRenderer } from './renderer.js';
+import { BOARD_THEMES, loadThemePrefs, saveThemePrefs } from './themes.js';
+
+let prefs = loadThemePrefs();
+const game = new MinesweeperGame('easy');
+let flagMode = false;
+
+const statusPill = document.getElementById('status-pill');
+const minesPill = document.getElementById('mines-pill');
+const btnFlagMode = document.getElementById('btn-flag-mode');
+const presetSelect = document.getElementById('preset-select');
+const themeBoard = document.getElementById('theme-board');
+
+const renderer = new MinesweeperRenderer(document.getElementById('board'), game, prefs, (r, c, isRight) => {
+  if (game.over) return;
+  if (isRight || flagMode) game.toggleFlag(r, c);
+  else game.reveal(r, c);
+  render();
+});
+renderer.renderLoop();
+window.addEventListener('resize', () => renderer.resize());
+
+function render() {
+  renderer.sync(game);
+  minesPill.textContent = `💣 ${game.flagsRemaining()}`;
+  if (game.over) {
+    statusPill.textContent = game.won ? '🏆 Field Cleared!' : '💥 Boom! Game Over';
+  } else {
+    statusPill.textContent = 'Sweep the field';
+  }
+}
+
+btnFlagMode.addEventListener('click', () => {
+  flagMode = !flagMode;
+  btnFlagMode.textContent = flagMode ? '🚩 Flag: ON' : '🚩 Flag: OFF';
+});
+document.getElementById('btn-reset').addEventListener('click', () => {
+  game.reset(presetSelect.value);
+  renderer.rebuild(game);
+  render();
+});
+presetSelect.addEventListener('change', () => document.getElementById('btn-reset').click());
+
+for (const t of BOARD_THEMES) {
+  const o = document.createElement('option'); o.value = t.id; o.textContent = t.name; if (t.id === prefs.boardId) o.selected = true; themeBoard.appendChild(o);
+}
+themeBoard.addEventListener('change', () => { prefs.boardId = themeBoard.value; saveThemePrefs(prefs); renderer.setTheme(prefs.boardId, game); });
+
+for (const tab of document.querySelectorAll('[data-tab]')) {
+  tab.addEventListener('click', () => {
+    const t = tab.dataset.tab;
+    document.querySelectorAll('[data-tab]').forEach((x) => x.setAttribute('aria-selected', String(x === tab)));
+    document.getElementById('panel-play').classList.toggle('hidden', t !== 'play');
+    document.getElementById('panel-rules').classList.toggle('hidden', t !== 'rules');
+    document.getElementById('panel-rules').classList.toggle('flex', t === 'rules');
+  });
+}
+
+render();
