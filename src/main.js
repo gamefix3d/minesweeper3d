@@ -1,4 +1,5 @@
 import './style.css';
+import { showEndgame, hideEndgame } from './endgame.js';
 import { MinesweeperGame } from './minesweeper-engine.js';
 import { MinesweeperRenderer } from './renderer.js';
 import { BOARD_THEMES, loadThemePrefs, saveThemePrefs } from './themes.js';
@@ -6,6 +7,7 @@ import { BOARD_THEMES, loadThemePrefs, saveThemePrefs } from './themes.js';
 let prefs = loadThemePrefs();
 const game = new MinesweeperGame('easy');
 let flagMode = false;
+let endgameShown = false;
 
 const statusPill = document.getElementById('status-pill');
 const minesPill = document.getElementById('mines-pill');
@@ -27,7 +29,18 @@ function render() {
   minesPill.textContent = `💣 ${game.flagsRemaining()}`;
   if (game.over) {
     statusPill.textContent = game.won ? '🏆 Field Cleared!' : '💥 Boom! Game Over';
+    if (!endgameShown) {
+      endgameShown = true;
+      showEndgame({
+        container: document.getElementById('board').parentElement,
+        outcome: game.won ? 'win' : 'loss',
+        title: game.won ? 'Field Cleared!' : 'Boom!',
+        subtitle: game.won ? 'Every safe tile uncovered.' : 'You triggered a hidden mine.',
+        onPlayAgain: () => document.getElementById('btn-reset').click(),
+      });
+    }
   } else {
+    endgameShown = false;
     statusPill.textContent = 'Sweep the field';
   }
 }
@@ -37,6 +50,8 @@ btnFlagMode.addEventListener('click', () => {
   btnFlagMode.textContent = flagMode ? '🚩 Flag: ON' : '🚩 Flag: OFF';
 });
 document.getElementById('btn-reset').addEventListener('click', () => {
+  hideEndgame(document.getElementById('board').parentElement);
+  endgameShown = false;
   game.reset(presetSelect.value);
   renderer.rebuild(game);
   render();
