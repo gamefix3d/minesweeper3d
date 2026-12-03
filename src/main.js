@@ -1,5 +1,7 @@
 import './style.css';
+import './focus.js';
 import { showEndgame, hideEndgame } from './endgame.js';
+import { sfx } from './sfx.js';
 import { MinesweeperGame } from './minesweeper-engine.js';
 import { MinesweeperRenderer } from './renderer.js';
 import { BOARD_THEMES, loadThemePrefs, saveThemePrefs } from './themes.js';
@@ -15,12 +17,23 @@ const btnFlagMode = document.getElementById('btn-flag-mode');
 const presetSelect = document.getElementById('preset-select');
 const themeBoard = document.getElementById('theme-board');
 
-const renderer = new MinesweeperRenderer(document.getElementById('board'), game, prefs, (r, c, isRight) => {
+function handleCell(r, c, isRight) {
   if (game.over) return;
-  if (isRight || flagMode) game.toggleFlag(r, c);
-  else game.reveal(r, c);
+  if (isRight || flagMode) {
+    if (game.toggleFlag(r, c)) sfx.play(game.flagged[r][c] ? 'flag' : 'deselect');
+  } else {
+    const before = game.revealedCount;
+    if (game.reveal(r, c)) {
+      const opened = game.revealedCount - before;
+      if (game.over && !game.won) sfx.play('explode');
+      else if (opened > 1) sfx.play('reveal', { rate: 0.75, vol: 1.2 });
+      else sfx.play('reveal');
+      if (game.won) sfx.play('good', { vol: 0.7, delay: 0.2 });
+    } else if (game.flagged[r][c]) sfx.play('error', { vol: 0.5 });
+  }
   render();
-});
+}
+const renderer = new MinesweeperRenderer(document.getElementById('board'), game, prefs, handleCell);
 renderer.renderLoop();
 window.addEventListener('resize', () => renderer.resize());
 
@@ -53,6 +66,7 @@ document.getElementById('btn-reset').addEventListener('click', () => {
   hideEndgame(document.getElementById('board').parentElement);
   endgameShown = false;
   game.reset(presetSelect.value);
+  sfx.play('shuffle', { vol: 0.7 });
   renderer.rebuild(game);
   render();
 });
@@ -74,3 +88,8 @@ for (const tab of document.querySelectorAll('[data-tab]')) {
 }
 
 render();
+
+// Automation hook used by end-to-end tests (only active with ?e2e in the URL).
+if (new URLSearchParams(window.location.search).has('e2e')) {
+  window.__gf3d = { game, click: (r, c, right = false) => handleCell(r, c, right) };
+}
